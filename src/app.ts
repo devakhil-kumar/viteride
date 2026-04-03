@@ -8,6 +8,8 @@ import { notFoundHandler, errorHandler } from './middleware/error.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { rideRouter } from './modules/ride/ride.routes.js';
 import { driverRouter } from './modules/driver/driver.routes.js';
+import { adminRouter } from './modules/admin/admin.routes.js';
+import { userRouter } from './modules/user/user.routes.js';
 import { docsRouter } from './docs/docs.routes.js';
 
 const app = express();
@@ -32,6 +34,8 @@ app.use(limiter);
 app.use('/api/auth', authRouter);
 app.use('/api/rides', rideRouter);
 app.use('/api/driver', driverRouter);
+app.use('/api/admin', adminRouter);
+app.use('/api/users', userRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

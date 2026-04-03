@@ -9,15 +9,23 @@ export const connectDB = async (): Promise<void> => {
 
   console.log(`Connected to MongoDB ${mongoose.connection.host}:${mongoose.connection.port}`);
 
+  const superAdminPhone = process.env.SUPERADMIN_PHONE ?? '+919999999999';
   const superAdminEmail = 'admin@viteride.com';
-  const superAdmin = await User.findOne({ email: superAdminEmail });
+
+  // Check by phone OR email — handles both fresh and migrated DBs
+  const superAdmin = await User.findOne({ $or: [{ phone: superAdminPhone }, { email: superAdminEmail }] });
   if (!superAdmin) {
-    await User.createUser({
+    const admin = await User.createUser({
       name: 'Super Admin',
+      phone: superAdminPhone,
       email: superAdminEmail,
-      password: 'Admin@123',
       role: 'superadmin',
     });
-    console.log('Superadmin seeded: admin@viteride.com / Admin@123');
+    await User.findByIdAndUpdate(admin._id, { isVerified: true });
+    console.log(`Superadmin seeded: phone=${superAdminPhone}`);
+  } else if (!superAdmin.phone || superAdmin.phone !== superAdminPhone) {
+    // Migrate old admin — add phone field if missing
+    await User.findByIdAndUpdate(superAdmin._id, { phone: superAdminPhone, isVerified: true });
+    console.log(`Superadmin migrated: phone=${superAdminPhone} added`);
   }
 };

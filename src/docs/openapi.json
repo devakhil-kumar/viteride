@@ -9,33 +9,92 @@
     { "url": "http://157.180.30.0:4000", "description": "Production" },
     { "url": "http://localhost:4000", "description": "Local" }
   ],
+  "tags": [
+    { "name": "Auth",   "description": "Register, Login, Logout, OTP (5 endpoints)" },
+    { "name": "Rides",  "description": "Request, assign, status update, fare calculation (5 endpoints)" },
+    { "name": "Driver", "description": "Online/offline presence, location, driver application (5 endpoints)" },
+    { "name": "Admin",  "description": "Superadmin — driver applications, user management (5 endpoints)" },
+    { "name": "User",   "description": "User profile — view and update (2 endpoints)" }
+  ],
   "components": {
     "securitySchemes": {
       "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" }
     },
     "schemas": {
-      "User": { "type": "object", "properties": {"id": {"type":"string"},"name":{"type":"string"},"email":{"type":"string"},"role":{"type":"string"}}},
-      "Ride": { "type": "object", "properties": {"id":{"type":"string"},"pickup":{"type":"string"},"dropoff":{"type":"string"},"status":{"type":"string"},"userId":{"type":"string"},"driverId":{"type":["string","null"]},"distanceKm":{"type":["number","null"]},"durationMin":{"type":["number","null"]},"estimatedFare":{"type":["number","null"]}}},
-      "DriverLocation": { "type": "object", "properties": {"lat":{"type":"string","example":"28.6139"},"lng":{"type":"string","example":"77.2090"},"updatedAt":{"type":"string","example":"1711900000000"}}}
+      "User": { "type": "object", "properties": {"id": {"type":"string"},"name":{"type":"string"},"phone":{"type":"string"},"email":{"type":"string","nullable":true},"role":{"type":"string","enum":["user","driver","superadmin"]},"isVerified":{"type":"boolean"},"isBanned":{"type":"boolean"}}},
+      "Ride": { "type": "object", "properties": {"id":{"type":"string"},"pickup":{"type":"string"},"dropoff":{"type":"string"},"status":{"type":"string","enum":["requested","assigned","started","completed","cancelled"]},"userId":{"type":"string"},"driverId":{"type":["string","null"]},"distanceKm":{"type":["number","null"]},"durationMin":{"type":["number","null"]},"estimatedFare":{"type":["number","null"]}}},
+      "DriverLocation": { "type": "object", "properties": {"lat":{"type":"string","example":"28.6139"},"lng":{"type":"string","example":"77.2090"},"updatedAt":{"type":"string","example":"1711900000000"}}},
+      "DriverApplication": {
+        "type": "object",
+        "properties": {
+          "id":               { "type": "string" },
+          "userId":           { "type": "string" },
+          "status":           { "type": "string", "enum": ["pending", "approved", "rejected"] },
+          "vehicleType":      { "type": "string", "enum": ["auto", "bike", "sedan", "suv"] },
+          "vehicleNumber":    { "type": "string", "example": "DL01AB1234" },
+          "vehicleModel":     { "type": "string", "example": "Honda Activa" },
+          "licenseNumber":    { "type": "string", "example": "DL0119850001234" },
+          "licenseImageUrl":  { "type": "string", "nullable": true },
+          "vehicleImageUrl":  { "type": "string", "nullable": true },
+          "rejectionReason":  { "type": "string", "nullable": true },
+          "submittedAt":      { "type": "string", "format": "date-time" },
+          "reviewedAt":       { "type": "string", "format": "date-time", "nullable": true },
+          "reviewedBy":       { "type": "string", "nullable": true }
+        }
+      }
     }
   },
   "paths": {
     "/api/auth/register": {
       "post": {
-        "summary": "Register user",
-        "requestBody": { "required": true, "content": {"application/json": {"schema": {"type":"object","properties":{"name":{"type":"string"},"email":{"type":"string"},"password":{"type":"string"},"role":{"type":"string","enum":["user","driver","superadmin"]}},"required":["name","email","password","role"]}}}},
-        "responses": {"201":{"description":"Created"},"400":{"description":"Bad request"}}
+        "tags": ["Auth"],
+        "summary": "Register new user",
+        "description": "Creates a new user account with name + phone (email optional). Sends OTP to phone after registration. User must verify OTP to get JWT token.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {
+            "type": "object",
+            "properties": {
+              "name":  { "type": "string", "example": "Rahul Sharma" },
+              "phone": { "type": "string", "example": "+919876543210" },
+              "email": { "type": "string", "example": "rahul@example.com", "description": "Optional" }
+            },
+            "required": ["name", "phone"]
+          }}}
+        },
+        "responses": {
+          "201": {"description": "Registered. OTP sent to phone.", "content": {"application/json": {"schema": {"type": "object", "properties": {"message": {"type": "string"}, "dev_otp": {"type": "string", "description": "Only present in development mode"}}}}}},
+          "400": {"description": "name or phone missing, or phone already registered"}
+        }
       }
     },
     "/api/auth/login": {
       "post": {
-        "summary": "Login",
-        "requestBody": { "required": true, "content": {"application/json": {"schema": {"type":"object","properties":{"email":{"type":"string"},"password":{"type":"string"}},"required":["email","password"]}}}},
-        "responses": {"200":{"description":"OK"},"401":{"description":"Unauthorized"}}
+        "tags": ["Auth"],
+        "summary": "Login with phone (sends OTP)",
+        "description": "Finds user by phone number and sends OTP. Use POST /api/auth/otp/verify with the received OTP to get JWT token.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {
+            "type": "object",
+            "properties": {
+              "phone": { "type": "string", "example": "+919876543210" }
+            },
+            "required": ["phone"]
+          }}}
+        },
+        "responses": {
+          "200": {"description": "OTP sent to phone.", "content": {"application/json": {"schema": {"type": "object", "properties": {"message": {"type": "string"}, "dev_otp": {"type": "string", "description": "Only present in development mode"}}}}}},
+          "400": {"description": "phone is required"},
+          "403": {"description": "Account is banned"},
+          "404": {"description": "No account found with this phone number"},
+          "429": {"description": "OTP rate limit hit — max 3 per hour"}
+        }
       }
     },
     "/api/auth/logout": {
       "post": {
+        "tags": ["Auth"],
         "summary": "Logout",
         "description": "Invalidates the current JWT token. Token is blacklisted in Redis and cannot be reused.",
         "security": [{"bearerAuth": []}],
@@ -66,18 +125,26 @@
     "/api/auth/otp/verify": {
       "post": {
         "tags": ["Auth"],
-        "summary": "Verify OTP",
-        "description": "Verifies the OTP entered by user. Max 3 wrong attempts allowed before lockout. On success, OTP and attempt counter are deleted from Redis.",
+        "summary": "Verify OTP → get JWT token",
+        "description": "Verifies OTP for both register and login flows. On success, returns JWT token. Max 3 wrong attempts before lockout.",
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {"type": "object", "properties": {"phone": {"type": "string", "example": "+919876543210"}, "otp": {"type": "string", "example": "482910"}}, "required": ["phone", "otp"]}}}
         },
         "responses": {
-          "200": {"description": "Phone verified successfully"},
+          "200": {
+            "description": "OTP verified — JWT token returned",
+            "content": {"application/json": {"schema": {"type": "object", "properties": {
+              "token": {"type": "string"},
+              "user":  {"type": "object", "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "phone": {"type": "string"}, "email": {"type": "string", "nullable": true}, "role": {"type": "string"}}}
+            }}}}
+          },
           "400": {"description": "phone and otp are required"},
           "401": {"description": "Incorrect OTP"},
+          "403": {"description": "Account is banned"},
+          "404": {"description": "User not found"},
           "410": {"description": "OTP expired — request a new one"},
-          "423": {"description": "Too many wrong attempts — locked, request a new OTP"}
+          "423": {"description": "Too many wrong attempts — request a new OTP"}
         }
       }
     },
@@ -130,10 +197,10 @@
       }
     },
     "/api/rides/me": {
-      "get": {"summary":"My rides","security":[{"bearerAuth":[]}],"responses":{"200":{"description":"OK"},"401":{"description":"Unauthorized"}}}
+      "get": {"tags":["Rides"],"summary":"My rides","security":[{"bearerAuth":[]}],"responses":{"200":{"description":"OK"},"401":{"description":"Unauthorized"}}}
     },
     "/api/rides/all": {
-      "get": {"summary":"All rides","security":[{"bearerAuth":[]}],"responses":{"200":{"description":"OK"},"403":{"description":"Forbidden"}}}
+      "get": {"tags":["Rides"],"summary":"All rides (superadmin)","security":[{"bearerAuth":[]}],"responses":{"200":{"description":"OK"},"403":{"description":"Forbidden"}}}
     },
     "/api/rides/assign": {
       "post": {
@@ -222,6 +289,162 @@
           },
           "401": {"description": "Unauthorized"},
           "403": {"description": "Forbidden — driver role required"}
+        }
+      }
+    },
+    "/api/driver/apply": {
+      "post": {
+        "tags": ["Driver"],
+        "summary": "Apply to become a driver",
+        "description": "Allows a user (role: user) to submit a driver application. Blocked if a pending or approved application already exists for the same user.",
+        "security": [{"bearerAuth": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {
+            "type": "object",
+            "properties": {
+              "vehicleType":     { "type": "string", "enum": ["auto", "bike", "sedan", "suv"] },
+              "vehicleNumber":   { "type": "string", "example": "DL01AB1234" },
+              "vehicleModel":    { "type": "string", "example": "Honda Activa" },
+              "licenseNumber":   { "type": "string", "example": "DL0119850001234" },
+              "licenseImageUrl": { "type": "string", "description": "Optional URL to license image" },
+              "vehicleImageUrl": { "type": "string", "description": "Optional URL to vehicle image" }
+            },
+            "required": ["vehicleType", "vehicleNumber", "vehicleModel", "licenseNumber"]
+          }}}
+        },
+        "responses": {
+          "201": {"description": "Application submitted successfully", "content": {"application/json": {"schema": {"type": "object", "properties": {"message": {"type": "string"}, "application": {"$ref": "#/components/schemas/DriverApplication"}}}}}},
+          "400": {"description": "Missing required fields or invalid vehicleType"},
+          "401": {"description": "Unauthorized"},
+          "403": {"description": "Forbidden — user role required"},
+          "409": {"description": "Pending or approved application already exists"}
+        }
+      }
+    },
+    "/api/admin/applications": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "List driver applications",
+        "description": "Superadmin only. Optionally filter by status. Results sorted by submittedAt descending.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [
+          { "in": "query", "name": "status", "schema": { "type": "string", "enum": ["pending", "approved", "rejected"] }, "description": "Filter by application status. Omit to get all." }
+        ],
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"type": "object", "properties": {"applications": {"type": "array", "items": {"$ref": "#/components/schemas/DriverApplication"}}}}}}},
+          "401": {"description": "Unauthorized"},
+          "403": {"description": "Forbidden — superadmin only"}
+        }
+      }
+    },
+    "/api/admin/applications/{id}/approve": {
+      "patch": {
+        "tags": ["Admin"],
+        "summary": "Approve driver application",
+        "description": "Superadmin only. Sets application status to approved and upgrades the user's role to driver.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [
+          { "in": "path", "name": "id", "required": true, "schema": { "type": "string" }, "description": "DriverApplication _id" }
+        ],
+        "responses": {
+          "200": {"description": "Application approved. User role upgraded to driver."},
+          "401": {"description": "Unauthorized"},
+          "403": {"description": "Forbidden — superadmin only"},
+          "404": {"description": "Application not found"},
+          "409": {"description": "Application is not pending"}
+        }
+      }
+    },
+    "/api/admin/applications/{id}/reject": {
+      "patch": {
+        "tags": ["Admin"],
+        "summary": "Reject driver application",
+        "description": "Superadmin only. Sets application status to rejected and records the rejection reason.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [
+          { "in": "path", "name": "id", "required": true, "schema": { "type": "string" }, "description": "DriverApplication _id" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": { "type": "object", "properties": {"reason": {"type": "string", "example": "License number could not be verified"}}, "required": ["reason"] }}}
+        },
+        "responses": {
+          "200": {"description": "Application rejected"},
+          "400": {"description": "reason is required"},
+          "401": {"description": "Unauthorized"},
+          "403": {"description": "Forbidden — superadmin only"},
+          "404": {"description": "Application not found"},
+          "409": {"description": "Application is not pending"}
+        }
+      }
+    },
+    "/api/admin/users": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "List all users",
+        "description": "Superadmin only. Returns all users sorted by createdAt descending.",
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"type": "object", "properties": {"users": {"type": "array", "items": {"$ref": "#/components/schemas/User"}}}}}}},
+          "401": {"description": "Unauthorized"},
+          "403": {"description": "Forbidden — superadmin only"}
+        }
+      }
+    },
+    "/api/admin/users/{id}/ban": {
+      "patch": {
+        "tags": ["Admin"],
+        "summary": "Ban or unban a user",
+        "description": "Superadmin only. Sets isBanned to true or false. Banned users are blocked at the auth middleware.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [
+          { "in": "path", "name": "id", "required": true, "schema": { "type": "string" }, "description": "User _id" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": { "type": "object", "properties": {"isBanned": {"type": "boolean", "example": true}}, "required": ["isBanned"] }}}
+        },
+        "responses": {
+          "200": {"description": "User banned or unbanned successfully"},
+          "400": {"description": "isBanned (boolean) is required"},
+          "401": {"description": "Unauthorized"},
+          "403": {"description": "Forbidden — superadmin only"},
+          "404": {"description": "User not found"}
+        }
+      }
+    },
+    "/api/users/me": {
+      "get": {
+        "tags": ["User"],
+        "summary": "Get my profile",
+        "description": "Returns the authenticated user's profile.",
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"type": "object", "properties": {"user": {"$ref": "#/components/schemas/User"}}}}}},
+          "401": {"description": "Unauthorized"},
+          "404": {"description": "User not found"}
+        }
+      },
+      "patch": {
+        "tags": ["User"],
+        "summary": "Update my profile",
+        "description": "Update name or email. At least one field required.",
+        "security": [{"bearerAuth": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {
+            "type": "object",
+            "properties": {
+              "name":  { "type": "string", "example": "Rahul Sharma" },
+              "email": { "type": "string", "example": "rahul@example.com" }
+            }
+          }}}
+        },
+        "responses": {
+          "200": {"description": "Profile updated", "content": {"application/json": {"schema": {"type": "object", "properties": {"user": {"$ref": "#/components/schemas/User"}}}}}},
+          "400": {"description": "No fields provided"},
+          "401": {"description": "Unauthorized"}
         }
       }
     }

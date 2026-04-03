@@ -43,19 +43,19 @@ export type IRideModel = Model<IRide, Record<string, never>, IRideMethods> & IRi
 // ── User ────────────────────────────────────────────────────────
 export interface IUser extends Document {
   name: string;
-  email: string;
-  passwordHash: string;
+  phone: string;
+  email?: string;
   role: 'user' | 'driver' | 'superadmin';
   isBanned: boolean;
+  isVerified: boolean;
   createdAt: Date;
-  comparePassword(password: string): Promise<boolean>;
 }
 
 export interface IUserStatics {
   createUser(data: {
     name: string;
-    email: string;
-    password: string;
+    phone: string;
+    email?: string;
     role?: 'user' | 'driver' | 'superadmin';
   }): Promise<IUser>;
 }
@@ -66,9 +66,11 @@ export type IUserModel = Model<IUser> & IUserStatics;
 export interface IAuthUser {
   _id: string;
   name: string;
-  email: string;
+  phone: string;
+  email?: string;
   role: 'user' | 'driver' | 'superadmin';
   isBanned?: boolean;
+  isVerified?: boolean;
 }
 
 // ── Driver Application ───────────────────────────────────────────

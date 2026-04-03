@@ -1,38 +1,31 @@
 import mongoose from 'mongoose';
-import bcrypt from 'bcryptjs';
 import { IUser, IUserModel, AppError } from '../../shared/types/index.js';
 
 const userSchema = new mongoose.Schema<IUser, IUserModel>({
-  name: { type: String, required: true, trim: true },
-  email: { type: String, required: true, unique: true, trim: true, lowercase: true },
-  passwordHash: { type: String, required: true },
-  role: { type: String, enum: ['user', 'driver', 'superadmin'], default: 'user' },
-  isBanned: { type: Boolean, default: false },
-  createdAt: { type: Date, default: Date.now },
+  name:       { type: String, required: true, trim: true },
+  phone:      { type: String, required: true, unique: true, trim: true },
+  email:      { type: String, trim: true, lowercase: true, default: null, sparse: true },
+  role:       { type: String, enum: ['user', 'driver', 'superadmin'], default: 'user' },
+  isBanned:   { type: Boolean, default: false },
+  isVerified: { type: Boolean, default: false },
+  createdAt:  { type: Date, default: Date.now },
 });
-
-userSchema.methods.comparePassword = function (password: string): Promise<boolean> {
-  return bcrypt.compare(password, this.passwordHash as string);
-};
 
 userSchema.statics.createUser = async function ({
   name,
+  phone,
   email,
-  password,
   role = 'user',
 }: {
   name: string;
-  email: string;
-  password: string;
+  phone: string;
+  email?: string;
   role?: 'user' | 'driver' | 'superadmin';
 }): Promise<IUser> {
-  const existing = await this.findOne({ email: email.toLowerCase() });
-  if (existing) {
-    throw new AppError('Email already exists', 400);
-  }
+  const existing = await this.findOne({ phone });
+  if (existing) throw new AppError('Phone number already registered', 400);
 
-  const passwordHash = await bcrypt.hash(password, 10);
-  const user = new this({ name, email: email.toLowerCase(), passwordHash, role });
+  const user = new this({ name, phone, email: email ?? null, role });
   await user.save();
   return user;
 };
