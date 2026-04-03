@@ -1,15 +1,15 @@
 import { Response } from 'express';
-import { Ride } from './ride.model';
-import { AuthRequest, AppError } from '../../shared/types';
-import { isDriverOnline } from '../driver/driver.service';
+import { Ride } from './ride.model.js';
+import { AuthRequest, AppError } from '../../shared/types/index.js';
+import { isDriverOnline } from '../driver/driver.service.js';
 import {
   checkRideRateLimit,
   getUserActiveRideId,
   setActiveRide,
   updateActiveRideStatus,
   clearActiveRide,
-} from './ride.service';
-import { calculateFare } from './pricing.service';
+} from './ride.service.js';
+import { calculateFare } from './pricing.service.js';
 
 export const requestRide = async (req: AuthRequest, res: Response): Promise<Response> => {
   const { pickup, dropoff, distanceKm, durationMin } = req.body as {

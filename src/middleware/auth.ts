@@ -1,8 +1,8 @@
 import jwt from 'jsonwebtoken';
 import { RequestHandler, Response, NextFunction } from 'express';
-import { User } from '../modules/auth/auth.model';
-import { AuthRequest, IAuthUser } from '../shared/types';
-import { redisClient } from '../config/redis';
+import { User } from '../modules/auth/auth.model.js';
+import { AuthRequest, IAuthUser } from '../shared/types/index.js';
+import { redisClient } from '../config/redis.js';
 
 const USER_CACHE_TTL = 300; // 5 minutes
 

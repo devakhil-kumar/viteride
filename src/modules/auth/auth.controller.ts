@@ -1,9 +1,9 @@
 import jwt from 'jsonwebtoken';
 import { Request, Response } from 'express';
-import { User } from './auth.model';
-import { AppError } from '../../shared/types';
-import { redisClient } from '../../config/redis';
-import { generateAndStoreOtp, verifyOtp } from './otp.service';
+import { User } from './auth.model.js';
+import { AppError } from '../../shared/types/index.js';
+import { redisClient } from '../../config/redis.js';
+import { generateAndStoreOtp, verifyOtp } from './otp.service.js';
 
 const signToken = (userId: string): string =>
   jwt.sign({ sub: userId }, process.env.JWT_SECRET as string, {

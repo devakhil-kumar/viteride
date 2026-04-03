@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
-import { IUser, IUserModel, AppError } from '../../shared/types';
+import { IUser, IUserModel, AppError } from '../../shared/types/index.js';
 
 const userSchema = new mongoose.Schema<IUser, IUserModel>({
   name: { type: String, required: true, trim: true },

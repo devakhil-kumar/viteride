@@ -1,4 +1,4 @@
-import { redisClient } from '../../config/redis';
+import { redisClient } from '../../config/redis.js';
 
 const OTP_TTL = 300;           // 5 minutes — OTP valid window
 const SEND_LIMIT = 3;          // max 3 sends per hour per phone

@@ -1,6 +1,6 @@
 import express from 'express';
-import { authenticate, authorize } from '../../middleware/auth';
-import { goOnline, updateLocation, goOffline, getStatus } from './driver.controller';
+import { authenticate, authorize } from '../../middleware/auth.js';
+import { goOnline, updateLocation, goOffline, getStatus } from './driver.controller.js';
 
 export const driverRouter = express.Router();
 

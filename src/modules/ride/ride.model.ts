@@ -1,5 +1,5 @@
 import mongoose, { Types } from 'mongoose';
-import { IRideDocument, IRideModel, RideStatus, AppError } from '../../shared/types';
+import { IRideDocument, IRideModel, RideStatus, AppError } from '../../shared/types/index.js';
 
 const rideSchema = new mongoose.Schema<IRideDocument, IRideModel>({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },

@@ -1,4 +1,4 @@
-import { redisClient } from '../../config/redis';
+import { redisClient } from '../../config/redis.js';
 
 const RATES_KEY = 'config:rates';
 const RATES_TTL = 3600; // 1 hour

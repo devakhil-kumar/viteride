@@ -1,6 +1,6 @@
 import express from 'express';
-import { authenticate, authorize } from '../../middleware/auth';
-import { requestRide, listMyRides, listAllRides, assignRide, changeRideStatus } from './ride.controller';
+import { authenticate, authorize } from '../../middleware/auth.js';
+import { requestRide, listMyRides, listAllRides, assignRide, changeRideStatus } from './ride.controller.js';
 
 export const rideRouter = express.Router();
 

@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { User } from '../modules/auth/auth.model';
+import { User } from '../modules/auth/auth.model.js';
 
 export const connectDB = async (): Promise<void> => {
   const uri = process.env.MONGODB_URI;

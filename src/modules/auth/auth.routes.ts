@@ -1,6 +1,6 @@
 import express from 'express';
-import { login, register, logout, sendOtp, verifyOtpHandler } from './auth.controller';
-import { authenticate } from '../../middleware/auth';
+import { login, register, logout, sendOtp, verifyOtpHandler } from './auth.controller.js';
+import { authenticate } from '../../middleware/auth.js';
 
 export const authRouter = express.Router();
 

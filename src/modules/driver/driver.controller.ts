@@ -1,13 +1,13 @@
 import { Response } from 'express';
-import { AuthRequest, VehicleType } from '../../shared/types';
+import { AuthRequest, VehicleType } from '../../shared/types/index.js';
 import {
   setDriverOnline,
   setDriverLocation,
   setDriverOffline,
   isDriverOnline,
   getDriverLocation,
-} from './driver.service';
-import { DriverApplication } from '../admin/driver-application.model';
+} from './driver.service.js';
+import { DriverApplication } from '../admin/driver-application.model.js';
 
 // POST /api/driver/online
 export const goOnline = async (req: AuthRequest, res: Response): Promise<Response> => {

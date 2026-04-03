@@ -1,4 +1,4 @@
-import { redisClient } from '../../config/redis';
+import { redisClient } from '../../config/redis.js';
 
 const ACTIVE_RIDE_TTL = 7200; // 2 hours
 const RATE_LIMIT_TTL = 60;    // 1 minute window

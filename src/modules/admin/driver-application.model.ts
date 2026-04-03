@@ -4,7 +4,7 @@ import {
   IDriverApplicationModel,
   ApplicationStatus,
   VehicleType,
-} from '../../shared/types';
+} from '../../shared/types/index.js';
 
 const driverApplicationSchema = new mongoose.Schema<IDriverApplication>({
   userId:           { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },

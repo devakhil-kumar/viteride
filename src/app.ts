@@ -4,11 +4,11 @@ import cors from 'cors';
 import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
 import xss from 'xss-clean';
-import { notFoundHandler, errorHandler } from './middleware/error';
-import { authRouter } from './modules/auth/auth.routes';
-import { rideRouter } from './modules/ride/ride.routes';
-import { driverRouter } from './modules/driver/driver.routes';
-import { docsRouter } from './docs/docs.routes';
+import { notFoundHandler, errorHandler } from './middleware/error.js';
+import { authRouter } from './modules/auth/auth.routes.js';
+import { rideRouter } from './modules/ride/ride.routes.js';
+import { driverRouter } from './modules/driver/driver.routes.js';
+import { docsRouter } from './docs/docs.routes.js';
 
 const app = express();
 

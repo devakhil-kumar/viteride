@@ -1,4 +1,4 @@
-import { redisClient } from '../../config/redis';
+import { redisClient } from '../../config/redis.js';
 
 const DRIVER_TTL = 30; // 30 seconds — heartbeat window
 
