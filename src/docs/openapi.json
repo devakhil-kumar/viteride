@@ -1,0 +1,226 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Viteride API",
+    "version": "1.0.0",
+    "description": "Uber-like ride booking backend"
+  },
+  "servers": [{ "url": "http://localhost:4000" }],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" }
+    },
+    "schemas": {
+      "User": { "type": "object", "properties": {"id": {"type":"string"},"name":{"type":"string"},"email":{"type":"string"},"role":{"type":"string"}}},
+      "Ride": { "type": "object", "properties": {"id":{"type":"string"},"pickup":{"type":"string"},"dropoff":{"type":"string"},"status":{"type":"string"},"userId":{"type":"string"},"driverId":{"type":["string","null"]},"distanceKm":{"type":["number","null"]},"durationMin":{"type":["number","null"]},"estimatedFare":{"type":["number","null"]}}},
+      "DriverLocation": { "type": "object", "properties": {"lat":{"type":"string","example":"28.6139"},"lng":{"type":"string","example":"77.2090"},"updatedAt":{"type":"string","example":"1711900000000"}}}
+    }
+  },
+  "paths": {
+    "/api/auth/register": {
+      "post": {
+        "summary": "Register user",
+        "requestBody": { "required": true, "content": {"application/json": {"schema": {"type":"object","properties":{"name":{"type":"string"},"email":{"type":"string"},"password":{"type":"string"},"role":{"type":"string","enum":["user","driver","superadmin"]}},"required":["name","email","password","role"]}}}},
+        "responses": {"201":{"description":"Created"},"400":{"description":"Bad request"}}
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "summary": "Login",
+        "requestBody": { "required": true, "content": {"application/json": {"schema": {"type":"object","properties":{"email":{"type":"string"},"password":{"type":"string"}},"required":["email","password"]}}}},
+        "responses": {"200":{"description":"OK"},"401":{"description":"Unauthorized"}}
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "summary": "Logout",
+        "description": "Invalidates the current JWT token. Token is blacklisted in Redis and cannot be reused.",
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "200": {"description": "Logged out successfully", "content": {"application/json": {"schema": {"type": "object", "properties": {"message": {"type": "string", "example": "Logged out successfully"}}}}}},
+          "400": {"description": "No token provided"},
+          "401": {"description": "Token required or already revoked"},
+          "500": {"description": "Logout failed"}
+        }
+      }
+    },
+    "/api/auth/otp/send": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Send OTP",
+        "description": "Generates a 6-digit OTP, stores it in Redis (300s TTL), and triggers SMS dispatch. Rate limited to 3 sends per phone per hour. In dev mode OTP is logged to console.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"type": "object", "properties": {"phone": {"type": "string", "example": "+919876543210"}}, "required": ["phone"]}}}
+        },
+        "responses": {
+          "200": {"description": "OTP sent successfully"},
+          "400": {"description": "phone is required"},
+          "429": {"description": "OTP send limit reached — max 3 per hour per phone"}
+        }
+      }
+    },
+    "/api/auth/otp/verify": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Verify OTP",
+        "description": "Verifies the OTP entered by user. Max 3 wrong attempts allowed before lockout. On success, OTP and attempt counter are deleted from Redis.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"type": "object", "properties": {"phone": {"type": "string", "example": "+919876543210"}, "otp": {"type": "string", "example": "482910"}}, "required": ["phone", "otp"]}}}
+        },
+        "responses": {
+          "200": {"description": "Phone verified successfully"},
+          "400": {"description": "phone and otp are required"},
+          "401": {"description": "Incorrect OTP"},
+          "410": {"description": "OTP expired — request a new one"},
+          "423": {"description": "Too many wrong attempts — locked, request a new OTP"}
+        }
+      }
+    },
+    "/api/rides/request": {
+      "post": {
+        "tags": ["Rides"],
+        "summary": "Request ride",
+        "description": "Creates a new ride. If `distanceKm` and `durationMin` are sent, returns `fareBreakdown` with estimated fare (rate config loaded from Redis). Blocked if user already has an active ride. Rate limited to 3 requests per 60s.",
+        "security":[{"bearerAuth":[]}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {
+            "type": "object",
+            "properties": {
+              "pickup":      {"type": "string",  "example": "Connaught Place, Delhi"},
+              "dropoff":     {"type": "string",  "example": "IGI Airport, Delhi"},
+              "distanceKm":  {"type": "number",  "example": 14.2, "description": "Distance calculated by client (Maps SDK). Optional — if omitted, estimatedFare is null."},
+              "durationMin": {"type": "number",  "example": 32,   "description": "Estimated drive time in minutes."}
+            },
+            "required": ["pickup", "dropoff"]
+          }}}
+        },
+        "responses": {
+          "201": {
+            "description": "Ride created",
+            "content": {"application/json": {"schema": {
+              "type": "object",
+              "properties": {
+                "ride": {"$ref": "#/components/schemas/Ride"},
+                "fareBreakdown": {
+                  "nullable": true,
+                  "type": "object",
+                  "properties": {
+                    "baseFare":        {"type": "number", "example": 30},
+                    "distanceCharge":  {"type": "number", "example": 170.4},
+                    "timeCharge":      {"type": "number", "example": 48},
+                    "subtotal":        {"type": "number", "example": 248.4},
+                    "surgeMult":       {"type": "number", "example": 1.0},
+                    "totalFare":       {"type": "number", "example": 248}
+                  }
+                }
+              }
+            }}}
+          },
+          "400": {"description": "Pickup and dropoff are required"},
+          "401": {"description": "Unauthorized"},
+          "409": {"description": "User already has an active ride"},
+          "429": {"description": "Too many ride requests — rate limit hit (3 per 60s)"}
+        }
+      }
+    },
+    "/api/rides/me": {
+      "get": {"summary":"My rides","security":[{"bearerAuth":[]}],"responses":{"200":{"description":"OK"},"401":{"description":"Unauthorized"}}}
+    },
+    "/api/rides/all": {
+      "get": {"summary":"All rides","security":[{"bearerAuth":[]}],"responses":{"200":{"description":"OK"},"403":{"description":"Forbidden"}}}
+    },
+    "/api/rides/assign": {
+      "post": {
+        "tags": ["Rides"],
+        "summary": "Assign ride to driver",
+        "description": "Superadmin only. Checks driver is online (Redis) before assigning. Sets ride:active, ride:user, ride:driver keys in Redis (2hr TTL).",
+        "security":[{"bearerAuth":[]}],
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"rideId":{"type":"string"},"driverId":{"type":"string"}},"required":["rideId","driverId"]}}}},
+        "responses":{
+          "200":{"description":"Ride assigned"},
+          "400":{"description":"rideId and driverId required"},
+          "403":{"description":"Forbidden — superadmin only"},
+          "404":{"description":"Ride not found"},
+          "409":{"description":"Driver not online or ride already assigned"}
+        }
+      }
+    },
+    "/api/rides/status": {
+      "patch": {
+        "tags": ["Rides"],
+        "summary": "Change ride status",
+        "description": "Updates ride status. On completed/cancelled: clears all Redis active-ride keys. On other transitions: syncs Redis hash status field.",
+        "security":[{"bearerAuth":[]}],
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"rideId":{"type":"string"},"status":{"type":"string","enum":["requested","assigned","started","completed","cancelled"]}},"required":["rideId","status"]}}}},
+        "responses":{
+          "200":{"description":"Status updated"},
+          "400":{"description":"Invalid status or missing fields"},
+          "403":{"description":"Forbidden"}
+        }
+      }
+    },
+    "/api/driver/online": {
+      "post": {
+        "tags": ["Driver"],
+        "summary": "Go online",
+        "description": "Marks driver as online in Redis with a 30s TTL. Must call again (or POST /location) within 30s to stay online.",
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "200": {"description": "You are now online", "content": {"application/json": {"schema": {"type": "object", "properties": {"message": {"type": "string", "example": "You are now online"}}}}}},
+          "401": {"description": "Unauthorized"},
+          "403": {"description": "Forbidden — driver role required"}
+        }
+      }
+    },
+    "/api/driver/location": {
+      "post": {
+        "tags": ["Driver"],
+        "summary": "Update location (heartbeat)",
+        "description": "Updates driver's lat/lng in Redis and refreshes online TTL to 30s. Call every 20s from the driver app.",
+        "security": [{"bearerAuth": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"type": "object", "properties": {"lat": {"type": "number", "example": 28.6139}, "lng": {"type": "number", "example": 77.2090}}, "required": ["lat", "lng"]}}}
+        },
+        "responses": {
+          "200": {"description": "Location updated", "content": {"application/json": {"schema": {"type": "object", "properties": {"message": {"type": "string", "example": "Location updated"}}}}}},
+          "400": {"description": "lat and lng are required"},
+          "401": {"description": "Unauthorized"},
+          "403": {"description": "Forbidden — driver role required"}
+        }
+      }
+    },
+    "/api/driver/offline": {
+      "post": {
+        "tags": ["Driver"],
+        "summary": "Go offline",
+        "description": "Removes driver:online and driver:location keys from Redis immediately.",
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "200": {"description": "You are now offline", "content": {"application/json": {"schema": {"type": "object", "properties": {"message": {"type": "string", "example": "You are now offline"}}}}}},
+          "401": {"description": "Unauthorized"},
+          "403": {"description": "Forbidden — driver role required"}
+        }
+      }
+    },
+    "/api/driver/status": {
+      "get": {
+        "tags": ["Driver"],
+        "summary": "Get own online status + location",
+        "description": "Returns whether the calling driver is currently online and their last known location.",
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"type": "object", "properties": {"online": {"type": "boolean"}, "location": {"oneOf": [{"$ref": "#/components/schemas/DriverLocation"}, {"type": "null"}]}}}}}
+          },
+          "401": {"description": "Unauthorized"},
+          "403": {"description": "Forbidden — driver role required"}
+        }
+      }
+    }
+  }
+}

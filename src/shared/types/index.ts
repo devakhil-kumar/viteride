@@ -1,0 +1,103 @@
+import { Request } from 'express';
+import { Document, Model, Types } from 'mongoose';
+
+// ── Custom Error ────────────────────────────────────────────────
+export class AppError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+    this.name = 'AppError';
+  }
+}
+
+// ── Ride ────────────────────────────────────────────────────────
+export type RideStatus = 'requested' | 'assigned' | 'started' | 'completed' | 'cancelled';
+
+export interface IRide {
+  userId: Types.ObjectId;
+  pickup: string;
+  dropoff: string;
+  driverId: Types.ObjectId | null;
+  status: RideStatus;
+  distanceKm?: number;
+  durationMin?: number;
+  estimatedFare?: number;
+  requestedAt: Date;
+  updatedAt: Date;
+}
+
+export interface IRideMethods {
+  assignDriver(driverId: string | Types.ObjectId): Promise<void>;
+  updateStatus(status: string): Promise<void>;
+}
+
+export interface IRideStatics {
+  getRides(): ReturnType<Model<IRide>['find']>;
+  findRideById(id: string): ReturnType<Model<IRide>['findById']>;
+}
+
+export type IRideDocument = IRide & IRideMethods & Document;
+export type IRideModel = Model<IRide, Record<string, never>, IRideMethods> & IRideStatics;
+
+// ── User ────────────────────────────────────────────────────────
+export interface IUser extends Document {
+  name: string;
+  email: string;
+  passwordHash: string;
+  role: 'user' | 'driver' | 'superadmin';
+  isBanned: boolean;
+  createdAt: Date;
+  comparePassword(password: string): Promise<boolean>;
+}
+
+export interface IUserStatics {
+  createUser(data: {
+    name: string;
+    email: string;
+    password: string;
+    role?: 'user' | 'driver' | 'superadmin';
+  }): Promise<IUser>;
+}
+
+export type IUserModel = Model<IUser> & IUserStatics;
+
+// ── Auth ────────────────────────────────────────────────────────
+export interface IAuthUser {
+  _id: string;
+  name: string;
+  email: string;
+  role: 'user' | 'driver' | 'superadmin';
+  isBanned?: boolean;
+}
+
+// ── Driver Application ───────────────────────────────────────────
+export type ApplicationStatus = 'pending' | 'approved' | 'rejected';
+export type VehicleType = 'auto' | 'bike' | 'sedan' | 'suv';
+
+export interface IDriverApplication extends Document {
+  userId: Types.ObjectId;
+  status: ApplicationStatus;
+  vehicleType: VehicleType;
+  vehicleNumber: string;
+  vehicleModel: string;
+  licenseNumber: string;
+  licenseImageUrl?: string;
+  vehicleImageUrl?: string;
+  rejectionReason?: string;
+  submittedAt: Date;
+  reviewedAt?: Date;
+  reviewedBy?: Types.ObjectId;
+}
+
+export type IDriverApplicationModel = Model<IDriverApplication>;
+
+export interface AuthRequest extends Request {
+  user?: IAuthUser;
+}
+
+export interface IJwtPayload {
+  sub: string;
+  iat?: number;
+  exp?: number;
+}
