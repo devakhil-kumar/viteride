@@ -5,7 +5,10 @@
     "version": "1.0.0",
     "description": "Uber-like ride booking backend"
   },
-  "servers": [{ "url": "http://localhost:4000" }],
+  "servers": [
+    { "url": "http://157.180.30.0:4000", "description": "Production" },
+    { "url": "http://localhost:4000", "description": "Local" }
+  ],
   "components": {
     "securitySchemes": {
       "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" }
