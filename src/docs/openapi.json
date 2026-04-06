@@ -13,7 +13,7 @@
     { "name": "Auth",   "description": "Register, Login, Logout, OTP (5 endpoints)" },
     { "name": "Rides",  "description": "Request, assign, status update, fare calculation (5 endpoints)" },
     { "name": "Driver", "description": "Online/offline presence, location, driver application (5 endpoints)" },
-    { "name": "Admin",  "description": "Superadmin — driver applications, user management (5 endpoints)" },
+    { "name": "Admin",  "description": "Superadmin — dashboard stats, driver applications, user management, ride management (9 endpoints)" },
     { "name": "User",   "description": "User profile — view and update (2 endpoints)" }
   ],
   "components": {
@@ -322,6 +322,53 @@
         }
       }
     },
+    "/api/admin/stats": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "Dashboard statistics",
+        "description": "Superadmin only. Returns aggregate counts for users (by role, banned), rides (by status), and driver applications (by status).",
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {
+              "type": "object",
+              "properties": {
+                "stats": {
+                  "type": "object",
+                  "properties": {
+                    "users": {
+                      "type": "object",
+                      "properties": {
+                        "total":   {"type": "integer", "example": 120},
+                        "byRole":  {"type": "object", "properties": {"user": {"type": "integer"}, "driver": {"type": "integer"}, "superadmin": {"type": "integer"}}},
+                        "banned":  {"type": "integer", "example": 3}
+                      }
+                    },
+                    "rides": {
+                      "type": "object",
+                      "properties": {
+                        "total":    {"type": "integer", "example": 540},
+                        "byStatus": {"type": "object", "properties": {"requested": {"type": "integer"}, "assigned": {"type": "integer"}, "started": {"type": "integer"}, "completed": {"type": "integer"}, "cancelled": {"type": "integer"}}}
+                      }
+                    },
+                    "applications": {
+                      "type": "object",
+                      "properties": {
+                        "total":    {"type": "integer", "example": 25},
+                        "byStatus": {"type": "object", "properties": {"pending": {"type": "integer"}, "approved": {"type": "integer"}, "rejected": {"type": "integer"}}}
+                      }
+                    }
+                  }
+                }
+              }
+            }}}
+          },
+          "401": {"description": "Unauthorized"},
+          "403": {"description": "Forbidden — superadmin only"}
+        }
+      }
+    },
     "/api/admin/applications": {
       "get": {
         "tags": ["Admin"],
@@ -392,6 +439,32 @@
         }
       }
     },
+    "/api/admin/users/{id}": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "Get single user + ride history",
+        "description": "Superadmin only. Returns full user profile and their last 20 rides (as rider or driver).",
+        "security": [{"bearerAuth": []}],
+        "parameters": [
+          { "in": "path", "name": "id", "required": true, "schema": {"type": "string"}, "description": "User _id" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {
+              "type": "object",
+              "properties": {
+                "user":  {"$ref": "#/components/schemas/User"},
+                "rides": {"type": "array", "items": {"$ref": "#/components/schemas/Ride"}}
+              }
+            }}}
+          },
+          "401": {"description": "Unauthorized"},
+          "403": {"description": "Forbidden — superadmin only"},
+          "404": {"description": "User not found"}
+        }
+      }
+    },
     "/api/admin/users/{id}/ban": {
       "patch": {
         "tags": ["Admin"],
@@ -411,6 +484,47 @@
           "401": {"description": "Unauthorized"},
           "403": {"description": "Forbidden — superadmin only"},
           "404": {"description": "User not found"}
+        }
+      }
+    },
+    "/api/admin/rides": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "List rides with filters",
+        "description": "Superadmin only. Returns all rides, optionally filtered by status, userId, or driverId. Sorted by requestedAt descending.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [
+          { "in": "query", "name": "status",   "schema": {"type": "string", "enum": ["requested","assigned","started","completed","cancelled"]}, "description": "Filter by ride status" },
+          { "in": "query", "name": "userId",   "schema": {"type": "string"}, "description": "Filter by passenger user _id" },
+          { "in": "query", "name": "driverId", "schema": {"type": "string"}, "description": "Filter by assigned driver _id" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"type": "object", "properties": {"rides": {"type": "array", "items": {"$ref": "#/components/schemas/Ride"}}}}}}
+          },
+          "401": {"description": "Unauthorized"},
+          "403": {"description": "Forbidden — superadmin only"}
+        }
+      }
+    },
+    "/api/admin/rides/{id}": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "Get single ride detail",
+        "description": "Superadmin only. Returns a fully populated ride document including user and driver info.",
+        "security": [{"bearerAuth": []}],
+        "parameters": [
+          { "in": "path", "name": "id", "required": true, "schema": {"type": "string"}, "description": "Ride _id" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"type": "object", "properties": {"ride": {"$ref": "#/components/schemas/Ride"}}}}}
+          },
+          "401": {"description": "Unauthorized"},
+          "403": {"description": "Forbidden — superadmin only"},
+          "404": {"description": "Ride not found"}
         }
       }
     },

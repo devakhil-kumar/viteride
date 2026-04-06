@@ -6,7 +6,12 @@ import {
   rejectApplication,
   listUsers,
   setBanStatus,
+  getDashboardStats,
+  getUserById,
+  listAdminRides,
+  getRideById,
 } from './admin.service.js';
+import { RideStatus } from '../../shared/types/index.js';
 
 // GET /api/admin/applications?status=pending|approved|rejected
 export const getApplications = async (req: Request, res: Response): Promise<Response> => {
@@ -56,6 +61,45 @@ export const banUserHandler = async (req: AuthRequest, res: Response): Promise<R
   try {
     const user = await setBanStatus(req.params.id as string, isBanned);
     return res.json({ message: `User ${isBanned ? 'banned' : 'unbanned'} successfully`, user });
+  } catch (e) {
+    const err = e instanceof AppError ? e : new AppError((e as Error).message, 400);
+    return res.status(err.status).json({ message: err.message });
+  }
+};
+
+// GET /api/admin/stats
+export const getStats = async (_req: Request, res: Response): Promise<Response> => {
+  const stats = await getDashboardStats();
+  return res.json({ stats });
+};
+
+// GET /api/admin/users/:id
+export const getUserHandler = async (req: Request, res: Response): Promise<Response> => {
+  try {
+    const data = await getUserById(req.params.id as string);
+    return res.json(data);
+  } catch (e) {
+    const err = e instanceof AppError ? e : new AppError((e as Error).message, 400);
+    return res.status(err.status).json({ message: err.message });
+  }
+};
+
+// GET /api/admin/rides?status=&userId=&driverId=
+export const listRidesHandler = async (req: Request, res: Response): Promise<Response> => {
+  const { status, userId, driverId } = req.query as {
+    status?: RideStatus;
+    userId?: string;
+    driverId?: string;
+  };
+  const rides = await listAdminRides({ status, userId, driverId });
+  return res.json({ rides });
+};
+
+// GET /api/admin/rides/:id
+export const getRideHandler = async (req: Request, res: Response): Promise<Response> => {
+  try {
+    const ride = await getRideById(req.params.id as string);
+    return res.json({ ride });
   } catch (e) {
     const err = e instanceof AppError ? e : new AppError((e as Error).message, 400);
     return res.status(err.status).json({ message: err.message });

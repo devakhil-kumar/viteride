@@ -6,6 +6,10 @@ import {
   rejectApplicationHandler,
   getUsers,
   banUserHandler,
+  getStats,
+  getUserHandler,
+  listRidesHandler,
+  getRideHandler,
 } from './admin.controller.js';
 
 export const adminRouter = express.Router();
@@ -18,3 +22,9 @@ adminRouter.patch('/applications/:id/reject', rejectApplicationHandler);
 
 adminRouter.get('/users', getUsers);
 adminRouter.patch('/users/:id/ban', banUserHandler);
+adminRouter.get('/users/:id', getUserHandler);
+
+adminRouter.get('/stats', getStats);
+
+adminRouter.get('/rides', listRidesHandler);
+adminRouter.get('/rides/:id', getRideHandler);

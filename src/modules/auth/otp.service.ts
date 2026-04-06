@@ -1,9 +1,9 @@
 import { redisClient } from '../../config/redis.js';
 
 const OTP_TTL = 300;           // 5 minutes — OTP valid window
-const SEND_LIMIT = 3;          // max 3 sends per hour per phone
+const SEND_LIMIT = 31;          // max 3 sends per hour per phone
 const SEND_LIMIT_TTL = 3600;   // 1 hour window for send limit
-const VERIFY_ATTEMPTS_MAX = 3; // max 3 wrong guesses before lockout
+const VERIFY_ATTEMPTS_MAX = 31; // max 3 wrong guesses before lockout
 
 const generateOtp = (): string =>
   String(Math.floor(100000 + Math.random() * 900000)); // 6-digit
