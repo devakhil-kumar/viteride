@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { Request, Response } from 'express';
 import { User } from './auth.model.js';
-import { AppError } from '../../shared/types/index.js';
+
 import { redisClient } from '../../config/redis.js';
 import { generateAndStoreOtp, verifyOtp } from './otp.service.js';
 
@@ -12,7 +12,7 @@ const signToken = (userId: string): string =>
 
 // POST /api/auth/register
 // body: { name, phone, email? }
-// Creates user → sends OTP to phone → user must verify OTP to get token
+// Sends OTP → user must verify OTP to create account and get token
 export const register = async (req: Request, res: Response): Promise<Response> => {
   const { name, phone, email } = req.body as { name?: string; phone?: string; email?: string };
 
@@ -21,23 +21,28 @@ export const register = async (req: Request, res: Response): Promise<Response> =
   }
 
   try {
-    await User.createUser({ name, phone, email });
+    const existing = await User.findOne({ phone });
+    if (existing) {
+      return res.status(400).json({ message: 'Phone already in use. Please verify OTP or login.' });
+    }
+
+    // Store registration data in Redis (expires with OTP)
+    await redisClient.setex(`reg:${phone}`, 300, JSON.stringify({ name, email: email ?? null }));
   } catch (error) {
-    const err = error instanceof AppError ? error : new AppError((error as Error).message, 400);
-    return res.status(err.status).json({ message: err.message });
+    return res.status(500).json({ message: 'Internal server error' });
   }
 
-  // Send OTP after user is created
+  // Send OTP after storing data
   try {
     const otp = await generateAndStoreOtp(phone);
     const isProd = process.env.NODE_ENV === 'production';
     if (!isProd) {
       console.log(`[DEV] Register OTP for ${phone}: ${otp}`);
-      return res.status(201).json({ message: 'Registered. Verify OTP to activate account.', dev_otp: otp });
+      return res.status(200).json({ message: 'OTP sent. Verify to complete registration.', dev_otp: otp });
     }
-    return res.status(201).json({ message: 'Registered. OTP sent to your phone. Verify to login.' });
+    return res.status(200).json({ message: 'OTP sent to your phone. Verify to complete registration.' });
   } catch {
-    return res.status(201).json({ message: 'Registered. OTP send failed — use resend endpoint.' });
+    return res.status(200).json({ message: 'OTP send failed — use resend endpoint.' });
   }
 };
 
@@ -84,8 +89,24 @@ export const verifyOtpHandler = async (req: Request, res: Response): Promise<Res
     return res.status(statusMap[result.reason]).json({ message: msgMap[result.reason] });
   }
 
-  const user = await User.findOne({ phone });
-  if (!user) return res.status(404).json({ message: 'User not found' });
+  let user = await User.findOne({ phone });
+  if (!user) {
+    // Attempt to create user from registration data
+    const regDataStr = await redisClient.get(`reg:${phone}`);
+    if (!regDataStr) {
+      return res.status(400).json({ message: 'No registration data found. Please register first.' });
+    }
+    try {
+      const regData = JSON.parse(regDataStr);
+      user = new User({ name: regData.name, phone, email: regData.email });
+      await user.save();
+      // Clean up registration data
+      await redisClient.del(`reg:${phone}`);
+    } catch (error) {
+      return res.status(500).json({ message: 'Failed to create user' });
+    }
+  }
+
   if (user.isBanned) return res.status(403).json({ message: 'Account is banned' });
 
   // Mark verified on first successful OTP
