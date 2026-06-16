@@ -1,5 +1,5 @@
-import { Request } from 'express';
-import { Document, Model, Types } from 'mongoose';
+import { Request } from "express";
+import { Document, Model, Types } from "mongoose";
 
 // ── Custom Error ────────────────────────────────────────────────
 export class AppError extends Error {
@@ -7,12 +7,17 @@ export class AppError extends Error {
   constructor(message: string, status: number) {
     super(message);
     this.status = status;
-    this.name = 'AppError';
+    this.name = "AppError";
   }
 }
 
 // ── Ride ────────────────────────────────────────────────────────
-export type RideStatus = 'requested' | 'assigned' | 'started' | 'completed' | 'cancelled';
+export type RideStatus =
+  | "requested"
+  | "assigned"
+  | "started"
+  | "completed"
+  | "cancelled";
 
 export interface IRide {
   userId: Types.ObjectId;
@@ -33,19 +38,21 @@ export interface IRideMethods {
 }
 
 export interface IRideStatics {
-  getRides(): ReturnType<Model<IRide>['find']>;
-  findRideById(id: string): ReturnType<Model<IRide>['findById']>;
+  getRides(): ReturnType<Model<IRide>["find"]>;
+  findRideById(id: string): ReturnType<Model<IRide>["findById"]>;
 }
 
 export type IRideDocument = IRide & IRideMethods & Document;
-export type IRideModel = Model<IRide, Record<string, never>, IRideMethods> & IRideStatics;
+export type IRideModel = Model<IRide, Record<string, never>, IRideMethods> &
+  IRideStatics;
 
+// ── User ────────────────────────────────────────────────────────
 // ── User ────────────────────────────────────────────────────────
 export interface IUser extends Document {
   name: string;
   phone: string;
   email?: string;
-  role: 'user' | 'driver' | 'superadmin';
+  role: "customer" | "driver" | "superadmin"; // 'user' ko 'customer' se replace kar diya
   isBanned: boolean;
   isVerified: boolean;
   createdAt: Date;
@@ -56,7 +63,7 @@ export interface IUserStatics {
     name: string;
     phone: string;
     email?: string;
-    role?: 'user' | 'driver' | 'superadmin';
+    role?: "customer" | "driver" | "superadmin"; // Yahan bhi update kiya
   }): Promise<IUser>;
 }
 
@@ -68,14 +75,14 @@ export interface IAuthUser {
   name: string;
   phone: string;
   email?: string;
-  role: 'user' | 'driver' | 'superadmin';
+  role: "customer" | "driver" | "superadmin"; // Yahan bhi replace kar diya
   isBanned?: boolean;
   isVerified?: boolean;
 }
 
 // ── Driver Application ───────────────────────────────────────────
-export type ApplicationStatus = 'pending' | 'approved' | 'rejected';
-export type VehicleType = 'auto' | 'bike' | 'sedan' | 'suv';
+export type ApplicationStatus = "pending" | "approved" | "rejected";
+export type VehicleType = "auto" | "bike" | "sedan" | "suv";
 
 export interface IDriverApplication extends Document {
   userId: Types.ObjectId;
