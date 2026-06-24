@@ -166,7 +166,7 @@ export const getCustomerRideHistory = async (
       .sort({ requestedAt: -1 }); // Latest rides sabse upar dikhane ke liye
 
     // 3. Data ko filter karke direct aapke Mobile UI layout se match karwayenge
-    const formattedHistory = rideHistory.map((ride: any) => ({
+    const formattedHistory = rideHistory.map((ride) => ({
       rideId: ride._id,
       date: ride.requestedAt, // "Feb 10, 2024 • 2:30 PM" format mobile end par format ho jayega
       pickup: ride.pickup,

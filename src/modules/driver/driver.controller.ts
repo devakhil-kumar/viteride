@@ -156,7 +156,7 @@ export const getDriverProfile = async (
 ): Promise<Response> => {
   try {
     const driver = await User.findById(req.user?._id).select(
-      "name email profilePicture vehicles createdAt",
+      "name email phone profilePicture vehicles createdAt",
     );
     if (!driver) return res.status(404).json({ message: "Driver not found" });
 
@@ -176,6 +176,7 @@ export const getDriverProfile = async (
         name: driver.name,
         email: driver.email,
         profilePicture: driver.profilePicture,
+        phone: driver.phone || "N/A",
         memberSince: driver.createdAt,
         activeVehicle: driver.vehicles.find((v) => v.isActive) ?? null,
       },
@@ -227,7 +228,7 @@ export const updateDriverProfile = async (
     const updated = await User.findByIdAndUpdate(
       req.user?._id,
       { $set: updates },
-      { new: true, select: "name email profilePicture" },
+      { new: true, select: "name email phone profilePicture" },
     );
 
     if (!updated) return res.status(404).json({ message: "Driver not found" });
@@ -238,6 +239,7 @@ export const updateDriverProfile = async (
         id: updated._id,
         name: updated.name,
         email: updated.email,
+        phone: updated.phone,
         profilePicture: updated.profilePicture,
       },
     });
@@ -425,5 +427,3 @@ export const deleteVehicle = async (
     return res.status(500).json({ message: "Internal server error" });
   }
 };
-
-
