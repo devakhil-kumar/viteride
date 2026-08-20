@@ -68,11 +68,55 @@ export const assignRide = async (req: AuthRequest, res: Response): Promise<Respo
   const online = await isDriverOnline(driverId);
   if (!online) return res.status(409).json({ message: 'Driver is not online' });
 
-  const ride = await Ride.findById(rideId);
-  if (!ride) return res.status(404).json({ message: 'Ride not found' });
-  if (ride.status !== 'requested') return res.status(409).json({ message: 'Ride is not available for assignment' });
+  // Atomic optimistic lock: prevents race condition if two drivers accept at same time
+  const ride = await Ride.findOneAndUpdate(
+    { _id: rideId, status: 'requested' },
+    { $set: { status: 'assigned', driverId: driverId, updatedAt: new Date() } },
+    { new: true }
+  );
 
-  await ride.assignDriver(driverId);
+  if (!ride) {
+    const existing = await Ride.findById(rideId);
+    if (!existing) return res.status(404).json({ message: 'Ride not found' });
+    return res.status(409).json({ message: 'Ride is already accepted by another driver or cancelled' });
+  }
+
+  // Cache active ride state in Redis
+  await setActiveRide(
+    rideId,
+    ride.userId.toString(),
+    driverId,
+    ride.pickup,
+    ride.dropoff,
+  );
+
+  const updated = await Ride.findById(rideId).populate('userId', 'name email role').populate('driverId', 'name email role');
+  return res.json({ ride: updated });
+};
+
+export const acceptRide = async (req: AuthRequest, res: Response): Promise<Response> => {
+  const { rideId } = req.body as { rideId: string };
+  if (!rideId) {
+    return res.status(400).json({ message: 'rideId is required' });
+  }
+
+  const driverId = req.user!._id.toString();
+
+  const online = await isDriverOnline(driverId);
+  if (!online) return res.status(409).json({ message: 'You must be online to accept rides' });
+
+  // Atomic optimistic lock: prevents race condition if two drivers accept at same time
+  const ride = await Ride.findOneAndUpdate(
+    { _id: rideId, status: 'requested' },
+    { $set: { status: 'assigned', driverId: driverId, updatedAt: new Date() } },
+    { new: true }
+  );
+
+  if (!ride) {
+    const existing = await Ride.findById(rideId);
+    if (!existing) return res.status(404).json({ message: 'Ride not found' });
+    return res.status(409).json({ message: 'Ride is already accepted by another driver or cancelled' });
+  }
 
   // Cache active ride state in Redis
   await setActiveRide(
@@ -100,7 +144,7 @@ export const changeRideStatus = async (req: AuthRequest, res: Response): Promise
     return res.status(403).json({ message: 'Drivers can only update their own assigned rides' });
   }
 
-  if (req.user!.role === 'user' && ride.userId.toString() !== req.user!._id.toString()) {
+  if (req.user!.role === 'customer' && ride.userId.toString() !== req.user!._id.toString()) {
     return res.status(403).json({ message: 'Users can only access their own rides' });
   }
 
